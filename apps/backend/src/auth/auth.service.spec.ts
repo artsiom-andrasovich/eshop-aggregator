@@ -192,9 +192,9 @@ describe('AuthService', () => {
         status: UserStatus.BLOCKED,
       });
 
-      await expect(
-        service.refreshTokens('old-ref', 'agent'),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(service.refreshTokens('old-ref', 'agent')).rejects.toThrow(
+        UnauthorizedException,
+      );
 
       expect(tokenService.revokeToken).toHaveBeenCalledWith('old-ref');
       expect(tokenService.rotate).not.toHaveBeenCalled();
