@@ -49,6 +49,18 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test
+      - name: Start mock sellers for e2e
+        run: |
+          SELLER_ID=mock-a SELLER_SLICE_START=0 SELLER_SLICE_SIZE=100 PORT=4001 node apps/mock-seller/dist/main.js &
+          SELLER_ID=mock-b SELLER_SLICE_START=50 SELLER_SLICE_SIZE=100 PORT=4002 node apps/mock-seller/dist/main.js &
+          SELLER_ID=mock-c SELLER_SLICE_START=25 SELLER_SLICE_SIZE=100 PORT=4003 node apps/mock-seller/dist/main.js &
+          for p in 4001 4002 4003; do
+            for i in $(seq 1 30); do
+              if curl -sf "http://localhost:$p/health" >/dev/null; then echo "mock on $p is up"; break; fi
+              if [ "$i" = "30" ]; then echo "mock on $p failed to start" >&2; exit 1; fi
+              sleep 1
+            done
+          done
       - run: pnpm --filter backend run test:e2e
 
   docker-build:
