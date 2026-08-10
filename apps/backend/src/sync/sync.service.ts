@@ -32,6 +32,11 @@ interface PageOutcome {
   created: number;
   updated: number;
   quarantined: number;
+  /**
+   * True when at least one quarantined item on this page carried no
+   * recoverable externalId at all — see the note on `seen.add` below.
+   */
+  hasUnidentifiableQuarantine: boolean;
 }
 
 interface DeactivationOutcome {
@@ -205,6 +210,11 @@ export class SyncService {
     let enumerationComplete = false;
     let incompleteReason: string | undefined;
     let itemsSeen = 0;
+    // Set when a quarantined item had no recoverable externalId anywhere in
+    // the run -- see the note on `seen.add` in processPage. Deactivation
+    // needs the FULL seen-set to be trustworthy, and a page contributing an
+    // item with no identity at all means it isn't.
+    let hasUnidentifiableQuarantine = false;
 
     let page = 1;
     let hasMorePages = true;
@@ -235,6 +245,8 @@ export class SyncService {
       created += outcome.created;
       updated += outcome.updated;
       quarantined += outcome.quarantined;
+      if (outcome.hasUnidentifiableQuarantine)
+        hasUnidentifiableQuarantine = true;
       pagesFetched++;
       itemsSeen += pageData.items.length;
 
@@ -279,11 +291,18 @@ export class SyncService {
       }
     }
 
-    // Deactivation is ONLY safe when the full catalog was enumerated --
-    // i.e. no page failed AND we stopped because the seller ran out of items.
+    // Deactivation is ONLY safe when the full catalog was enumerated -- i.e.
+    // no page failed, we stopped because the seller ran out of items, AND
+    // every quarantined item could be tied to a specific externalId (an
+    // unidentifiable one means `seen` cannot be trusted as complete).
     let deactivated = 0;
     let deactivationBlockedReason: string | undefined;
-    if (!pageFailed && enumerationComplete) {
+    if (!pageFailed && enumerationComplete && hasUnidentifiableQuarantine) {
+      deactivationBlockedReason = `deactivation skipped: ${quarantined} quarantined item(s) this run had no recoverable externalId, so it cannot be confirmed which offers are actually gone`;
+      this.logger.warn(
+        `seller=${seller.id} run=${runId} ${deactivationBlockedReason}`,
+      );
+    } else if (!pageFailed && enumerationComplete) {
       const outcome = await this.deactivateUnseen(
         seller.id,
         seen,
@@ -348,6 +367,7 @@ export class SyncService {
       let created = 0;
       let updated = 0;
       let quarantined = 0;
+      let hasUnidentifiableQuarantine = false;
 
       for (const raw of items) {
         const parsed = SellerProductSchema.safeParse(raw);
@@ -359,7 +379,15 @@ export class SyncService {
           // seller shipping a bad serializer would quarantine every item and
           // the deactivation step, seeing an empty `seen` set and no page
           // failure, would silently deactivate the seller's entire catalog.
-          if (quarantinedExternalId) seen.add(quarantinedExternalId);
+          // When the payload doesn't even carry a usable externalId, there is
+          // no offer to mark seen -- the caller must not run deactivation at
+          // all this run, since it can no longer tell a real disappearance
+          // from an offer that just happened to sit at this broken position.
+          if (quarantinedExternalId) {
+            seen.add(quarantinedExternalId);
+          } else {
+            hasUnidentifiableQuarantine = true;
+          }
           await tx.quarantinedItem.create({
             data: {
               syncRunId: runId,
@@ -423,7 +451,7 @@ export class SyncService {
         }
       }
 
-      return { created, updated, quarantined };
+      return { created, updated, quarantined, hasUnidentifiableQuarantine };
     });
   }
 

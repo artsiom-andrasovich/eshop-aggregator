@@ -344,6 +344,14 @@ const malformedItem = (externalId: string): Record<string, unknown> => ({
   images: [],
 });
 
+/** Payload the contract rejects AND that carries no externalId at all. */
+const unidentifiableItem = (): Record<string, unknown> => ({
+  name: 'Contract-Violating Product',
+  price: { priceMinorCents: '19.99', currency: 'PLN' },
+  stock: -5,
+  images: [],
+});
+
 interface BuildOptions {
   /** SYNC_MAX_DEACTIVATION_RATIO for this service instance. */
   ratio?: number;
@@ -462,6 +470,26 @@ describe('SyncService', () => {
       expect(run.status).toBe('PARTIAL');
       expect(prisma.activeOfferCount()).toBe(3);
       expect(prisma.quarantine.map((q) => q.externalId)).toEqual(ids);
+    });
+
+    it('does not deactivate anything when a quarantined item has no recoverable externalId', async () => {
+      // The seller's payload for one item is broken badly enough that we
+      // cannot even tell which offer it corresponds to. We must not treat
+      // the whole page as cleanly enumerated and deactivate whatever offer
+      // happened to sit at that position — that offer may still be on sale.
+      const { service, prisma } = build((page) => ({
+        items: page === 1 ? [validItem('e1'), unidentifiableItem()] : [],
+        total: 2,
+      }));
+      prisma.seedOffer('e1');
+      const other = prisma.seedOffer('e2');
+
+      const run = await service.syncSeller(SELLER_ID);
+
+      expect(run.quarantined).toBe(1);
+      expect(run.deactivated).toBe(0);
+      expect(run.status).toBe('PARTIAL');
+      expect(other.isActive).toBe(true);
     });
 
     it('still deactivates an offer that really disappeared from the feed', async () => {
