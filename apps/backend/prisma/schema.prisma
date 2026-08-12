@@ -28,7 +28,8 @@ model User {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  sessions RefreshToken[]
+  sessions  RefreshToken[]
+  cartItems CartItem[]
 
   @@map("users")
 }
@@ -150,11 +151,46 @@ model Offer {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
+  cartItems CartItem[]
+
   @@unique([sellerId, externalId])
   @@index([gtin])
   @@index([productId])
   @@index([isActive])
   @@map("offers")
+}
+
+/// A user's cart is just their CartItem rows -- there is no parent Cart entity.
+///
+/// The FK is to Offer, not Product: price, stock, currency and seller all live
+/// on the Offer, so a line must pin the exact seller listing the user chose.
+/// A Product is only a grouping of competing offers and carries no price the
+/// user could have agreed to.
+///
+/// onDelete: Cascade is safe here because an offer that disappears from a
+/// seller's feed is deactivated (isActive = false), never hard-deleted -- see
+/// SyncService, which only ever writes { isActive: false } for vanished
+/// offers, and SellersService.remove, which refuses a hard seller delete while
+/// any offer still references it. A row therefore only cascades away on a
+/// deliberate purge, where dropping the cart line is the correct outcome.
+///
+/// priceAtAddMinorCents / currencyAtAdd are a snapshot used ONLY to flag a
+/// price change; every total is recomputed from the live offer price.
+model CartItem {
+  id                   String   @id @default(uuid()) @db.Uuid
+  userId               String   @db.Uuid
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  offerId              String   @db.Uuid
+  offer                Offer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  quantity             Int
+  priceAtAddMinorCents Int
+  currencyAtAdd        Currency
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@unique([userId, offerId])
+  @@index([userId])
+  @@map("cart_items")
 }
 
 model SyncRun {

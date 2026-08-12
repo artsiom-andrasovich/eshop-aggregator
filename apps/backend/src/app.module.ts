@@ -8,6 +8,7 @@ import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { SellersModule } from './sellers/sellers.module';
 import { CatalogModule } from './catalog/catalog.module';
+import { CartModule } from './cart/cart.module';
 import { SyncModule } from './sync/sync.module';
 import { validate } from './config/env.validation';
 
@@ -23,6 +24,7 @@ import { validate } from './config/env.validation';
     AuthModule,
     SellersModule,
     CatalogModule,
+    CartModule,
     SyncModule,
   ],
   providers: [
