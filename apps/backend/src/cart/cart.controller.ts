@@ -17,14 +17,9 @@ import { AddCartItemDto } from './dto/add-cart-item.dto';
 import { UpdateCartItemDto } from './dto/update-cart-item.dto';
 
 /**
- * Per-user shopping cart. Every route is authenticated: JwtAuthGuard is a
- * global APP_GUARD, so there is no @Public() opt-out here on purpose.
- *
- * Every endpoint — mutations included — answers with the full CartView, so the
- * client never has to re-fetch to learn the recomputed totals and line
- * statuses. That is why the DELETE routes are @HttpCode(OK): a 204 body is
- * silently dropped. (Nest 11 already defaults non-POST handlers to 200; the
- * decorator is kept as an explicit guard against that default changing.)
+ * Per-user shopping cart. No @Public() opt-out — JwtAuthGuard protects it by
+ * default. Every endpoint, mutations included, returns the full CartView, so
+ * DELETE answers 200 with a body rather than 204 (see docs/adr/0004).
  */
 @ApiTags('cart')
 @ApiBearerAuth()
@@ -38,9 +33,8 @@ export class CartController {
     return this.cart.getCart(userId);
   }
 
-  // 200, not the POST default of 201: adding an offer that is already in the
-  // cart merges into the existing line, and the body is the whole cart rather
-  // than a newly created, individually addressable resource.
+  // 200, not the POST default 201: a duplicate add merges into the existing
+  // line rather than creating a new resource.
   @Post('items')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

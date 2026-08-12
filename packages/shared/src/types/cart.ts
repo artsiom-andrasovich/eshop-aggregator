@@ -1,26 +1,15 @@
 /**
  * Response shapes for the shopping cart API.
  *
- * Price rule (the least obvious part of this contract): a cart line stores a
- * snapshot of the offer price at the moment it was added
- * (`priceAtAddMinorCents`), but every total is computed from the LIVE offer
- * price (`unitPriceMinorCents`). The snapshot is never used for money — it
- * exists only so a line whose live price drifted away from it can be flagged
- * `PRICE_CHANGED` and shown to the user. `lineTotalMinorCents` is
- * `unitPriceMinorCents * quantity`, and 0 when the line is not purchasable;
- * `CartView.totalMinorCents` sums only lines with status OK or PRICE_CHANGED.
- *
- * Currency is typed as `string` rather than a union of the Prisma `Currency`
- * enum members: this package must not import `@prisma/client`, and it is the
- * convention already used by `types/catalog.ts`.
+ * Totals always use the LIVE offer price; `priceAtAddMinorCents` is a
+ * snapshot used only to flag `PRICE_CHANGED` (see docs/adr/0004-cart-design).
+ * `currency` is `string`, not the Prisma `Currency` enum, matching
+ * `types/catalog.ts` — this package must not depend on `@prisma/client`.
  */
 
 import type { CART_ITEM_STATUSES } from '../schemas/cart';
 
-/**
- * Derived from the runtime tuple in `schemas/cart.ts` (same single-source
- * pattern as `PRODUCT_SORTS` / `ProductSort` in the catalog domain).
- */
+/** Derived from the runtime tuple in `schemas/cart.ts`, single source of truth. */
 export type CartItemStatus = (typeof CART_ITEM_STATUSES)[number];
 
 export interface CartItemView {

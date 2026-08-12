@@ -10,13 +10,8 @@ export const CART_ITEM_STATUSES = [
   'UNAVAILABLE',
 ] as const;
 
-/**
- * Body schema for POST /cart/items.
- *
- * This is a JSON body, not a query string, so nothing is coerced: a string
- * `quantity` is a type error and REJECTED (the global ZodValidationPipe turns
- * a rejection into HTTP 400). We never silently clamp out-of-range values.
- */
+/** Body for POST /cart/items. A JSON body, so nothing is coerced — a string
+ * `quantity` is rejected (400), never clamped. */
 export const addCartItemSchema = z
   .object({
     offerId: z.uuid(),
@@ -26,13 +21,8 @@ export const addCartItemSchema = z
 
 export type AddCartItemInput = z.infer<typeof addCartItemSchema>;
 
-/**
- * Body schema for PATCH /cart/items/:id.
- *
- * `quantity` is required here — there is no default, because an absent
- * quantity has no sensible meaning for an update. Same no-coercion,
- * reject-never-clamp rule as above.
- */
+/** Body for PATCH /cart/items/:id. `quantity` is required — an absent
+ * quantity has no sensible meaning for an update. */
 export const updateCartItemSchema = z
   .object({
     quantity: z.number().int().min(1).max(MAX_CART_ITEM_QUANTITY),
