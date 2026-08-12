@@ -220,6 +220,35 @@ describe('Cart (e2e)', () => {
       .expect(401);
   });
 
+  // The shared exception filter used to stamp every body that lacked an
+  // `error` key as "Internal Server Error", which made these client errors
+  // look like server crashes. These two cases pin the envelope end-to-end.
+  it('labels a 401 as Unauthorized, not Internal Server Error', async () => {
+    const res = await http().get('/api/cart').expect(401);
+    const body = res.body as { statusCode: number; error: string };
+
+    expect(body.statusCode).toBe(401);
+    expect(body.error).toBe('Unauthorized');
+  });
+
+  it('labels a validation 400 as Bad Request and names the bad fields', async () => {
+    const res = await asA(
+      http()
+        .post('/api/cart/items')
+        .send({ offerId: 'not-a-uuid', quantity: 0 }),
+    ).expect(400);
+    const body = res.body as { error: string; message: string | string[] };
+
+    expect(body.error).toBe('Bad Request');
+    expect(Array.isArray(body.message)).toBe(true);
+    expect(body.message).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('offerId'),
+        expect.stringContaining('quantity'),
+      ]),
+    );
+  });
+
   it('returns an empty cart for a user who never added anything', async () => {
     const res = await asA(http().get('/api/cart')).expect(200);
     const cart = cartOf(res);

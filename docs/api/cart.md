@@ -239,11 +239,25 @@ The shared envelope (identical to the catalog API):
 }
 ```
 
-`message` may be a string or an array of strings — render defensively. Note that
-validation (`400`) currently comes back as the generic
-`{"statusCode":400,"message":"Validation failed","error":"Internal Server
-Error"}`: the `error` field is a shared-filter artifact, not a real 500, and the
-per-field Zod issues are not surfaced. Key off `statusCode`, not `error`.
+`message` may be a string or an array of strings — render defensively.
+
+A validation `400` surfaces the offending fields, one entry per issue:
+
+```json
+{
+  "statusCode": 400,
+  "message": [
+    "offerId: Invalid UUID",
+    "quantity: Too small: expected number to be >=1"
+  ],
+  "error": "Bad Request",
+  "path": "/api/cart/items",
+  "timestamp": "2026-08-12T02:35:07.441Z"
+}
+```
+
+`error` is always present and always matches the status, so a `401` reads
+`"Unauthorized"` and never `"Internal Server Error"`.
 
 ---
 

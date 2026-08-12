@@ -164,7 +164,7 @@ Every error (from any endpoint, public or admin) is this exact shape:
 ```json
 {
   "statusCode": 400,
-  "message": "limit must be less than or equal to 100",
+  "message": ["limit: Too big: expected number to be <=100"],
   "error": "Bad Request",
   "path": "/api/products?limit=500",
   "timestamp": "2026-08-03T09:12:33.101Z"
@@ -172,13 +172,19 @@ Every error (from any endpoint, public or admin) is this exact shape:
 ```
 
 - `statusCode` — HTTP status (also the response status).
-- `message` — a string **or an array of strings** (validation errors come back
-  as an array). Render defensively: `Array.isArray(message) ? message.join(...)
-  : message`.
-- `error` — short reason phrase (e.g. `"Bad Request"`, `"Not Found"`); may be
-  absent for some string-only exceptions.
+- `message` — a string **or an array of strings**. Validation failures come back
+  as an array, one entry per offending field, formatted `path: reason` (nested
+  paths are dot-joined, e.g. `items.0.quantity: Required`). Render defensively:
+  `Array.isArray(message) ? message.join(...) : message`.
+- `error` — short reason phrase, always present, derived from the status:
+  `"Bad Request"`, `"Unauthorized"`, `"Not Found"`, `"Conflict"`,
+  `"Internal Server Error"`.
 - `path` — the request URL.
 - `timestamp` — ISO-8601.
+
+A non-500 `error` never says `"Internal Server Error"`: the phrase tracks the
+status, so a `401` reads `"Unauthorized"` and a validation `400` reads
+`"Bad Request"`.
 
 Statuses you will see from the catalog API: **400** (invalid query params),
 **404** (unknown/malformed product id). There is no auth on these endpoints, so
