@@ -6,6 +6,9 @@ import { AllExceptionsFilter } from '@app/common';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
+import { SellersModule } from './sellers/sellers.module';
+import { CatalogModule } from './catalog/catalog.module';
+import { SyncModule } from './sync/sync.module';
 import { validate } from './config/env.validation';
 
 @Module({
@@ -18,6 +21,9 @@ import { validate } from './config/env.validation';
     PrismaModule,
     HealthModule,
     AuthModule,
+    SellersModule,
+    CatalogModule,
+    SyncModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

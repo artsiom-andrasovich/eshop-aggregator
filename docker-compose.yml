@@ -33,6 +33,9 @@ services:
       REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SYNC_ENABLED: ${SYNC_ENABLED:-false}
+      SYNC_CRON: ${SYNC_CRON:-0 0 * * * *}
+      SYNC_MAX_DEACTIVATION_RATIO: ${SYNC_MAX_DEACTIVATION_RATIO:-0.5}
     ports:
       - "${PORT:-3000}:${PORT:-3000}"
     healthcheck:
@@ -52,6 +55,81 @@ services:
         condition: service_healthy
     ports:
       - "5173:80"
+
+  mock-a:
+    build:
+      context: .
+      dockerfile: apps/mock-seller/Dockerfile
+    restart: unless-stopped
+    environment:
+      SELLER_ID: mock-a
+      SELLER_SLICE_START: 0
+      SELLER_SLICE_SIZE: 100
+      PORT: 4001
+      FAIL_MODE: none
+      FLAKY_FAILURES: 2
+    ports:
+      - "4001:4001"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://localhost:'+(process.env.PORT||4001)+'/health').then(r=>{if(r.status!==200)process.exit(1)}).catch(()=>process.exit(1))\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mock-b:
+    build:
+      context: .
+      dockerfile: apps/mock-seller/Dockerfile
+    restart: unless-stopped
+    environment:
+      SELLER_ID: mock-b
+      SELLER_SLICE_START: 50
+      SELLER_SLICE_SIZE: 100
+      PORT: 4002
+      FAIL_MODE: none
+      FLAKY_FAILURES: 2
+    ports:
+      - "4002:4002"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://localhost:'+(process.env.PORT||4002)+'/health').then(r=>{if(r.status!==200)process.exit(1)}).catch(()=>process.exit(1))\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mock-c:
+    build:
+      context: .
+      dockerfile: apps/mock-seller/Dockerfile
+    restart: unless-stopped
+    environment:
+      SELLER_ID: mock-c
+      SELLER_SLICE_START: 25
+      SELLER_SLICE_SIZE: 100
+      PORT: 4003
+      FAIL_MODE: none
+      FLAKY_FAILURES: 2
+    ports:
+      - "4003:4003"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://localhost:'+(process.env.PORT||4003)+'/health').then(r=>{if(r.status!==200)process.exit(1)}).catch(()=>process.exit(1))\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   postgres-data:

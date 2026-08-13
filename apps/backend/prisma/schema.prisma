@@ -28,7 +28,7 @@ model User {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  sessions        RefreshToken[]
+  sessions RefreshToken[]
 
   @@map("users")
 }
@@ -49,4 +49,145 @@ model RefreshToken {
   @@index([userId])
   @@index([familyId])
   @@map("refresh_tokens")
+}
+
+enum Currency {
+  PLN
+  EUR
+  USD
+}
+
+enum CircuitState {
+  CLOSED
+  OPEN
+  HALF_OPEN
+}
+
+enum SyncStatus {
+  IN_PROGRESS
+  SUCCESS
+  PARTIAL
+  FAILED
+  SKIPPED
+}
+
+model Seller {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  baseUrl   String   @unique
+  apiKey    String?
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  health   SellerHealth?
+  offers   Offer[]
+  syncRuns SyncRun[]
+
+  @@map("sellers")
+}
+
+model SellerHealth {
+  id                  String       @id @default(uuid()) @db.Uuid
+  sellerId            String       @unique @db.Uuid
+  seller              Seller       @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  circuitState        CircuitState @default(CLOSED)
+  consecutiveFailures Int          @default(0)
+  openedAt            DateTime?
+  lastSuccessAt       DateTime?
+  lastFailureAt       DateTime?
+  lastError           String?
+  updatedAt           DateTime     @updatedAt
+
+  @@map("seller_health")
+}
+
+model Product {
+  id           String   @id @default(uuid()) @db.Uuid
+  gtin         String?  @unique // null => private grouping for a gtin-less offer
+  name         String
+  description  String?
+  categoryPath String?
+  images       String[]
+
+  // denormalized, recomputed at the end of every sync touching this product
+  offerCount         Int       @default(0)
+  minPriceMinorCents Int?
+  currency           Currency?
+  hasStock           Boolean   @default(false)
+
+  offers    Offer[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryPath])
+  @@index([minPriceMinorCents])
+  @@index([hasStock])
+  @@map("products")
+}
+
+model Offer {
+  id        String  @id @default(uuid()) @db.Uuid
+  sellerId  String  @db.Uuid
+  seller    Seller  @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  productId String  @db.Uuid
+  product   Product @relation(fields: [productId], references: [id])
+
+  externalId      String
+  name            String
+  description     String?
+  categoryPath    String?
+  priceMinorCents Int
+  currency        Currency
+  stock           Int
+  sku             String?
+  gtin            String?
+  images          String[]
+
+  isActive   Boolean  @default(true)
+  lastSeenAt DateTime
+  rawPayload Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([sellerId, externalId])
+  @@index([gtin])
+  @@index([productId])
+  @@index([isActive])
+  @@map("offers")
+}
+
+model SyncRun {
+  id           String     @id @default(uuid()) @db.Uuid
+  sellerId     String     @db.Uuid
+  seller       Seller     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  status       SyncStatus @default(IN_PROGRESS)
+  startedAt    DateTime   @default(now())
+  finishedAt   DateTime?
+  pagesFetched Int        @default(0)
+  processed    Int        @default(0)
+  created      Int        @default(0)
+  updated      Int        @default(0)
+  deactivated  Int        @default(0)
+  quarantined  Int        @default(0)
+  error        String?
+
+  quarantine QuarantinedItem[]
+
+  @@index([sellerId, startedAt])
+  @@map("sync_runs")
+}
+
+model QuarantinedItem {
+  id               String   @id @default(uuid()) @db.Uuid
+  syncRunId        String   @db.Uuid
+  syncRun          SyncRun  @relation(fields: [syncRunId], references: [id], onDelete: Cascade)
+  sellerId         String   @db.Uuid
+  externalId       String?
+  rawPayload       Json
+  validationErrors Json
+  createdAt        DateTime @default(now())
+
+  @@index([sellerId])
+  @@map("quarantined_items")
 }

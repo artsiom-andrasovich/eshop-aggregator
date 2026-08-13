@@ -17,6 +17,15 @@ const envSchema = z
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
     CORS_ORIGIN: z.string().min(1, 'CORS_ORIGIN is required'),
     COOKIE_SECURE: z.enum(['true', 'false']).default('false'),
+    // Synchronization scheduler — OFF by default so tests and local dev never
+    // hit mock sellers in the background.
+    SYNC_ENABLED: z.enum(['true', 'false']).default('false'),
+    SYNC_CRON: z.string().default('0 0 * * * *'), // every hour (CronExpression.EVERY_HOUR)
+    // Refuse to deactivate more than this share of a seller's active offers in
+    // a single run. A seller whose backend briefly returns an empty catalog
+    // would otherwise wipe itself from the aggregator with a SUCCESS run.
+    // 1 disables the guard; a manual trigger can bypass it explicitly.
+    SYNC_MAX_DEACTIVATION_RATIO: z.coerce.number().min(0).max(1).default(0.5),
   })
   .superRefine((config, ctx) => {
     if (config.NODE_ENV === 'production' && config.COOKIE_SECURE !== 'true') {
