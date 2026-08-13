@@ -6,7 +6,7 @@ import {
   PrismaHealthIndicator,
 } from '@nestjs/terminus';
 import { Public } from '@app/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '@app/prisma/prisma.service';
 
 @ApiTags('health')
 @Controller('health')
