@@ -22,7 +22,7 @@ const RUN_IN_PROGRESS_MESSAGE =
   'a sync run is already in progress for this seller';
 
 /**
- * Hourly sync scheduler. OFF by default (SYNC_ENABLED defaults to "false") so
+ * Nightly sync scheduler. OFF by default (SYNC_ENABLED defaults to "false") so
  * tests and local development never start hitting mock sellers in the
  * background. The cron job is only registered when explicitly enabled.
  */

@@ -90,7 +90,9 @@ export class CircuitBreakerService {
    * FAILURE_THRESHOLD when the circuit first opens and grows by one on every
    * failed HALF_OPEN probe, so no extra column is needed.
    *
-   *   hourly cron -> 2h, 4h, 8h, 16h, then capped at 24h
+   *   hourly cron   -> 2h, 4h, 8h, 16h, then capped at 24h
+   *   nightly cron  -> capped at 24h immediately (2x a 24h interval already
+   *                    exceeds OPEN_WINDOW_MAX_MS), so escalation is flat
    */
   openWindowMs(consecutiveFailures: number): number {
     const level = Math.max(0, consecutiveFailures - FAILURE_THRESHOLD);
